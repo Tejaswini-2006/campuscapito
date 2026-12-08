@@ -6,10 +6,19 @@ import { createDemoState } from '../lib/demoData';
 import { generateStudyPlan } from '../lib/planner';
 import { assessAllSubjectRisks } from '../lib/risk';
 import { DEFAULT_APP_STATE, loadAppState, saveAppState } from '../lib/storage';
-import { sanitizePlainText, validateDailyHours } from '../lib/validation';
+import {
+  sanitizePlainText,
+  validateDailyHours,
+  validateLogHours,
+  validateSubjectInput,
+  validateTopicInput,
+} from '../lib/validation';
 import type { AppState, Rating, StudyPlanResult, SubjectRisk } from '../types';
 
 function makeId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
@@ -97,16 +106,20 @@ export function useStudyPlanner(todayOverride?: string): StudyPlannerController 
     setState(DEFAULT_APP_STATE);
   }, []);
 
-  const handleAddSubject = useCallback((rawName: string, examDate: string) => {
-    const name = sanitizePlainText(rawName, MAX_SUBJECT_NAME_LENGTH);
-    setState((prev) => {
-      const color = SUBJECT_COLORS[prev.subjects.length % SUBJECT_COLORS.length];
-      return {
-        ...prev,
-        subjects: [...prev.subjects, { id: makeId('subj'), name, examDate, color, topics: [] }],
-      };
-    });
-  }, []);
+  const handleAddSubject = useCallback(
+    (rawName: string, examDate: string) => {
+      if (!validateSubjectInput(rawName, examDate, today).valid) return;
+      const name = sanitizePlainText(rawName, MAX_SUBJECT_NAME_LENGTH);
+      setState((prev) => {
+        const color = SUBJECT_COLORS[prev.subjects.length % SUBJECT_COLORS.length];
+        return {
+          ...prev,
+          subjects: [...prev.subjects, { id: makeId('subj'), name, examDate, color, topics: [] }],
+        };
+      });
+    },
+    [today]
+  );
 
   const handleDeleteSubject = useCallback(
     (subjectId: string) => {
@@ -131,6 +144,7 @@ export function useStudyPlanner(todayOverride?: string): StudyPlannerController 
       difficulty: Rating,
       confidence: Rating
     ) => {
+      if (!validateTopicInput(rawName, weightage, difficulty, confidence).valid) return;
       const name = sanitizePlainText(rawName, MAX_TOPIC_NAME_LENGTH);
       setState((prev) => {
         const nextSubjects = prev.subjects.map((s) =>
@@ -228,6 +242,7 @@ export function useStudyPlanner(todayOverride?: string): StudyPlannerController 
 
   const handleLogHours = useCallback(
     (subjectId: string, topicId: string, hours: number) => {
+      if (!validateLogHours(hours).valid) return;
       setState((prev) => ({
         ...prev,
         subjects: prev.subjects.map((s) =>

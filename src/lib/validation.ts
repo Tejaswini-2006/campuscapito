@@ -48,6 +48,8 @@ export function isRating(value: number): value is Rating {
   return RatingSchema.safeParse(value).success;
 }
 
+const MAX_EXAM_HORIZON_DAYS = 1825;
+
 /** Validates subject creation input against length limits and non-past exam dates. */
 export function validateSubjectInput(
   name: string,
@@ -64,8 +66,12 @@ export function validateSubjectInput(
   if (!isValidISODate(examDate)) {
     return { valid: false, error: 'Please select a valid exam date (YYYY-MM-DD).' };
   }
-  if (diffDaysISO(referenceDate, examDate) < 0) {
+  const daysOut = diffDaysISO(referenceDate, examDate);
+  if (daysOut < 0) {
     return { valid: false, error: 'Exam date cannot be in the past.' };
+  }
+  if (daysOut > MAX_EXAM_HORIZON_DAYS) {
+    return { valid: false, error: 'Exam date must be within the next 5 years.' };
   }
   return { valid: true };
 }

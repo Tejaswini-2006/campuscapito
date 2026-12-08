@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { DAILY_HOURS_STEP, MAX_DAILY_HOURS, MIN_DAILY_HOURS } from '../constants';
 
 interface DailyHoursControlProps {
@@ -12,6 +13,24 @@ export function DailyHoursControl({
   dailyHoursError,
   onDailyHoursChange,
 }: DailyHoursControlProps) {
+  const [draft, setDraft] = useState(String(dailyHours));
+  const [syncedHours, setSyncedHours] = useState(dailyHours);
+
+  if (
+    syncedHours !== dailyHours ||
+    (!dailyHoursError && (draft.trim() === '' || Number(draft) !== dailyHours))
+  ) {
+    setSyncedHours(dailyHours);
+    if (draft.trim() === '' || Number(draft) !== dailyHours) {
+      setDraft(String(dailyHours));
+    }
+  }
+
+  const handleChange = (raw: string): void => {
+    setDraft(raw);
+    onDailyHoursChange(raw.trim() === '' ? Number.NaN : Number(raw));
+  };
+
   return (
     <div className="border-t border-slate-200 pt-4">
       <label htmlFor="daily-hours-input" className="block text-xs font-semibold text-slate-700">
@@ -24,8 +43,8 @@ export function DailyHoursControl({
           min={MIN_DAILY_HOURS}
           max={MAX_DAILY_HOURS}
           step={DAILY_HOURS_STEP}
-          value={dailyHours}
-          onChange={(e) => onDailyHoursChange(Number(e.target.value))}
+          value={draft}
+          onChange={(e) => handleChange(e.target.value)}
           aria-invalid={Boolean(dailyHoursError)}
           aria-describedby={dailyHoursError ? 'daily-hours-error' : undefined}
           className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-sm font-semibold text-slate-900 tabular-nums focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"

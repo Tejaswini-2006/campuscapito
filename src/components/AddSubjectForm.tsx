@@ -41,6 +41,7 @@ export function AddSubjectForm({ today, onAddSubject }: AddSubjectFormProps) {
             value={subjectName}
             onChange={(e) => setSubjectName(e.target.value)}
             aria-invalid={Boolean(subjectError)}
+            aria-describedby={subjectError ? 'new-subject-error' : undefined}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
         </div>
@@ -55,12 +56,13 @@ export function AddSubjectForm({ today, onAddSubject }: AddSubjectFormProps) {
             value={examDate}
             onChange={(e) => setExamDate(e.target.value)}
             aria-invalid={Boolean(subjectError)}
+            aria-describedby={subjectError ? 'new-subject-error' : undefined}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
         </div>
       </div>
       {subjectError && (
-        <p className="mt-2 text-xs font-medium text-rose-700" role="alert">
+        <p id="new-subject-error" className="mt-2 text-xs font-medium text-rose-700" role="alert">
           {subjectError}
         </p>
       )}

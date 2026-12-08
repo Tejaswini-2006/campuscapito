@@ -6,12 +6,16 @@ import {
   calculateAverageConfidence,
   normalizeConfidenceTrend,
 } from './analytics';
+import { formatDisplayDate, getTodayISO } from './dateUtils';
 import { createDemoState } from './demoData';
 import { loadAppState, saveAppState } from './storage';
 import { isRating, validateLogHours, validateRating, validateTopicInput } from './validation';
 
-describe('analytics, demo data, storage write, and validation helpers', () => {
+describe('analytics, demo data, dateUtils, storage write, and validation helpers', () => {
   it('computes subject metrics, average confidence, and normalized confidence trend', () => {
+    expect(calculateAverageConfidence([])).toBe(0);
+    expect(normalizeConfidenceTrend([], [], '2026-12-08')).toEqual([]);
+
     const demo = createDemoState('2026-12-08');
     const metrics = buildSubjectMetrics(demo.subjects);
     expect(metrics).toHaveLength(3);
@@ -25,12 +29,25 @@ describe('analytics, demo data, storage write, and validation helpers', () => {
     expect(trend[trend.length - 1].averageConfidence).toBe(avg);
   });
 
-  it('builds a 28-day study heatmap with correct intensity buckets', () => {
-    const demo = createDemoState('2026-12-08');
-    const cells = buildWeeklyHeatmap(demo.studyLogs, '2026-12-08', 28);
+  it('builds a 28-day study heatmap covering all intensity buckets 0..4', () => {
+    const logs = [
+      { id: 'l1', date: '2026-12-05', subjectId: 's1', topicId: 't1', hours: 0.5 },
+      { id: 'l2', date: '2026-12-06', subjectId: 's1', topicId: 't1', hours: 1.5 },
+      { id: 'l3', date: '2026-12-07', subjectId: 's1', topicId: 't1', hours: 3.0 },
+      { id: 'l4', date: '2026-12-08', subjectId: 's1', topicId: 't1', hours: 5.0 },
+    ];
+    const cells = buildWeeklyHeatmap(logs, '2026-12-08', 28);
     expect(cells).toHaveLength(28);
-    expect(cells[27].date).toBe('2026-12-08');
-    expect(cells.some((c) => c.hours > 0 && c.intensity >= 1)).toBe(true);
+    expect(cells[27].intensity).toBe(4);
+    expect(cells[26].intensity).toBe(3);
+    expect(cells[25].intensity).toBe(2);
+    expect(cells[24].intensity).toBe(1);
+    expect(cells[0].intensity).toBe(0);
+  });
+
+  it('formats display dates safely and returns valid YYYY-MM-DD for getTodayISO', () => {
+    expect(formatDisplayDate('not-a-date')).toBe('not-a-date');
+    expect(getTodayISO()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it('persists and reloads valid AppState via localStorage', () => {

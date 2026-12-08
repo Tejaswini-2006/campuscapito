@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { HEATMAP_DAYS_COUNT } from '../constants';
 import {
   buildSubjectMetrics,
@@ -23,6 +24,16 @@ export function AnalyticsView({
   confidenceHistory,
   today,
 }: AnalyticsViewProps) {
+  const subjectMetrics = useMemo(() => buildSubjectMetrics(subjects), [subjects]);
+  const confidenceTrend = useMemo(
+    () => normalizeConfidenceTrend(confidenceHistory, subjects, today),
+    [confidenceHistory, subjects, today]
+  );
+  const heatmap = useMemo(
+    () => buildWeeklyHeatmap(studyLogs, today, HEATMAP_DAYS_COUNT),
+    [studyLogs, today]
+  );
+
   if (subjects.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-600">
@@ -31,10 +42,6 @@ export function AnalyticsView({
       </div>
     );
   }
-
-  const subjectMetrics = buildSubjectMetrics(subjects);
-  const confidenceTrend = normalizeConfidenceTrend(confidenceHistory, subjects, today);
-  const heatmap = buildWeeklyHeatmap(studyLogs, today, HEATMAP_DAYS_COUNT);
 
   return (
     <div className="space-y-6">

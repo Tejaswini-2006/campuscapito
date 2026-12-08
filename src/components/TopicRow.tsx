@@ -44,9 +44,7 @@ export function TopicRow({
 
   return (
     <div
-      className={`px-5 py-3.5 transition-colors ${
-        topic.completed ? 'bg-slate-50/70' : 'hover:bg-slate-50'
-      }`}
+      className={`px-5 py-3.5 transition-colors ${topic.completed ? 'bg-slate-50/70' : 'hover:bg-slate-50'}`}
     >
       <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
         <div className="flex items-start gap-3">
@@ -66,9 +64,7 @@ export function TopicRow({
           </button>
           <div>
             <p
-              className={`text-sm font-semibold ${
-                topic.completed ? 'text-slate-500 line-through' : 'text-slate-900'
-              }`}
+              className={`text-sm font-semibold ${topic.completed ? 'text-slate-500 line-through' : 'text-slate-900'}`}
             >
               {topic.name}
             </p>
@@ -91,9 +87,7 @@ export function TopicRow({
               value={topic.confidence}
               onChange={(e) => {
                 const val = Number(e.target.value);
-                if (isRating(val)) {
-                  onUpdateConfidence(subjectId, topic.id, val);
-                }
+                if (isRating(val)) onUpdateConfidence(subjectId, topic.id, val);
               }}
               className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs font-semibold tabular-nums focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
             >
@@ -119,6 +113,7 @@ export function TopicRow({
               value={hoursInput}
               onChange={(e) => setHoursInput(e.target.value)}
               aria-invalid={Boolean(logError)}
+              aria-describedby={logError ? `log-error-${topic.id}` : undefined}
               className="w-20 rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs tabular-nums focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
             />
             <button
@@ -142,7 +137,11 @@ export function TopicRow({
         </div>
       </div>
       {logError && (
-        <p className="mt-1.5 text-xs font-medium text-rose-700" role="alert">
+        <p
+          id={`log-error-${topic.id}`}
+          className="mt-1.5 text-xs font-medium text-rose-700"
+          role="alert"
+        >
           {logError}
         </p>
       )}

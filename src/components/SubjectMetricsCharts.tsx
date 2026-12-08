@@ -26,6 +26,7 @@ export function SubjectMetricsCharts({ metrics }: SubjectMetricsChartsProps) {
         <div
           role="img"
           aria-label="Bar chart comparing logged hours and remaining hours per subject"
+          aria-describedby="hours-subject-table-details"
           className="mt-4 h-72 w-full min-w-0"
         >
           <ResponsiveContainer width="100%" height="100%">
@@ -45,6 +46,29 @@ export function SubjectMetricsCharts({ metrics }: SubjectMetricsChartsProps) {
             </BarChart>
           </ResponsiveContainer>
         </div>
+        <details id="hours-subject-table-details" className="mt-3 text-xs text-slate-700">
+          <summary className="cursor-pointer font-medium hover:text-slate-900">
+            View accessible hours table
+          </summary>
+          <table className="mt-2 w-full border-collapse text-left font-mono text-xs tabular-nums">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-600">
+                <th className="py-1.5 pr-3">Subject</th>
+                <th className="py-1.5 pr-3 text-right">Logged</th>
+                <th className="py-1.5 text-right">Remaining</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {metrics.map((row) => (
+                <tr key={row.subject}>
+                  <td className="py-1.5 pr-3 font-sans">{row.subject}</td>
+                  <td className="py-1.5 pr-3 text-right">{row.loggedHours}h</td>
+                  <td className="py-1.5 text-right">{row.remainingHours}h</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5">
@@ -53,6 +77,7 @@ export function SubjectMetricsCharts({ metrics }: SubjectMetricsChartsProps) {
         <div
           role="img"
           aria-label="Horizontal bar chart showing topic completion percentage per subject"
+          aria-describedby="completion-subject-table-details"
           className="mt-4 h-72 w-full min-w-0"
         >
           <ResponsiveContainer width="100%" height="100%">
@@ -70,9 +95,9 @@ export function SubjectMetricsCharts({ metrics }: SubjectMetricsChartsProps) {
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <details className="mt-3 text-xs text-slate-700">
+        <details id="completion-subject-table-details" className="mt-3 text-xs text-slate-700">
           <summary className="cursor-pointer font-medium hover:text-slate-900">
-            View accessible subject metrics table
+            View accessible completion table
           </summary>
           <table className="mt-2 w-full border-collapse text-left font-mono text-xs tabular-nums">
             <thead>

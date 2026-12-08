@@ -56,6 +56,8 @@ export function AddTopicForm({ subjectId, subjectName, onAddTopic }: AddTopicFor
             placeholder="Topic title"
             value={name}
             onChange={(e) => setName(e.target.value)}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `topic-error-${subjectId}` : undefined}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
         </div>
@@ -109,7 +111,11 @@ export function AddTopicForm({ subjectId, subjectName, onAddTopic }: AddTopicFor
         </button>
       </div>
       {error && (
-        <p className="mt-1.5 text-xs font-medium text-rose-700" role="alert">
+        <p
+          id={`topic-error-${subjectId}`}
+          className="mt-1.5 text-xs font-medium text-rose-700"
+          role="alert"
+        >
           {error}
         </p>
       )}

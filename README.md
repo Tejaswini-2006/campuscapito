@@ -99,7 +99,7 @@ Where:
 ```bash
 npm run lint          # ESLint (0 warnings allowed)
 npm run typecheck     # TypeScript strict compiler check
-npm test              # Vitest unit tests (33 tests)
+npm test              # Vitest unit tests (34 tests)
 npm run test:coverage # Vitest suite with v8 coverage report
 npm run build         # Production Vite build
 ```

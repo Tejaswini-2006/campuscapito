@@ -47,18 +47,16 @@ export function Sidebar({
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number): void => {
-    let nextIndex: number;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-      nextIndex = (index + 1) % NAV_ITEMS.length;
-    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-      nextIndex = (index - 1 + NAV_ITEMS.length) % NAV_ITEMS.length;
-    } else if (e.key === 'Home') {
-      nextIndex = 0;
-    } else if (e.key === 'End') {
-      nextIndex = NAV_ITEMS.length - 1;
-    } else {
-      return;
-    }
+    const keyMap: Record<string, number> = {
+      ArrowDown: (index + 1) % NAV_ITEMS.length,
+      ArrowRight: (index + 1) % NAV_ITEMS.length,
+      ArrowUp: (index - 1 + NAV_ITEMS.length) % NAV_ITEMS.length,
+      ArrowLeft: (index - 1 + NAV_ITEMS.length) % NAV_ITEMS.length,
+      Home: 0,
+      End: NAV_ITEMS.length - 1,
+    };
+    const nextIndex = keyMap[e.key];
+    if (nextIndex === undefined) return;
     e.preventDefault();
     onSelectTab(NAV_ITEMS[nextIndex].id);
     tabRefs.current[nextIndex]?.focus();

@@ -91,6 +91,11 @@ const STOP_WORDS = new Set([
   'your',
 ]);
 
+/** Escapes special RegExp metacharacters before building word-boundary matchers. */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /** Sanitizes and caps student notes or topic strings for safe assistant processing. */
 export function sanitizeAssistantInput(raw: string): string {
   return sanitizePlainText(raw, MAX_ASSISTANT_INPUT_LENGTH);
@@ -158,7 +163,8 @@ export function generateOfflineStudyGuide(
   const mcqs: MCQItem[] = [];
   for (let i = 0; i < 5; i += 1) {
     const targetTerm = pool[i % pool.length];
-    const matchingSentence = sentences.find((s) => new RegExp(`\\b${targetTerm}\\b`, 'i').test(s));
+    const termRegex = new RegExp(`\\b${escapeRegExp(targetTerm)}\\b`, 'i');
+    const matchingSentence = sentences.find((s) => termRegex.test(s));
 
     const distractors = pool.filter((term) => term !== targetTerm).slice(i % 3, (i % 3) + 3);
     while (distractors.length < 3) {
@@ -175,10 +181,7 @@ export function generateOfflineStudyGuide(
     options.splice(correctIndex, 0, targetTerm);
 
     const question = matchingSentence
-      ? `Fill in the key term from your notes: "${matchingSentence.replace(
-          new RegExp(`\\b${targetTerm}\\b`, 'i'),
-          '______'
-        )}"`
+      ? `Fill in the key term from your notes: "${matchingSentence.replace(termRegex, '______')}"`
       : `Which core concept from your study notes best connects to "${
           keywords[0] ?? 'this topic'
         }" (Focus #${i + 1})?`;
@@ -214,6 +217,9 @@ export async function generateStudyGuide(rawInput: string): Promise<StudyGuideRe
     );
   }
 
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 15_000) : null;
+
   try {
     const response = await fetch('/api/assistant', {
       method: 'POST',
@@ -221,6 +227,7 @@ export async function generateStudyGuide(rawInput: string): Promise<StudyGuideRe
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ text: sanitized }),
+      ...(controller ? { signal: controller.signal } : {}),
     });
 
     if (!response.ok) {
@@ -264,5 +271,9 @@ export async function generateStudyGuide(rawInput: string): Promise<StudyGuideRe
       sanitized,
       'Network unavailable — switched to the offline rule-based study engine.'
     );
+  } finally {
+    if (timeoutId !== null) {
+      clearTimeout(timeoutId);
+    }
   }
 }

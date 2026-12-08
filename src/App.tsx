@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { AIAssistantView } from './components/AIAssistantView';
-import { AnalyticsView } from './components/AnalyticsView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PlannerView } from './components/PlannerView';
 import { Sidebar } from './components/Sidebar';
 import { SubjectsView } from './components/SubjectsView';
 import { useStudyPlanner } from './hooks/useStudyPlanner';
 import type { ActiveTab } from './types';
+
+const AnalyticsView = lazy(() =>
+  import('./components/AnalyticsView').then((mod) => ({ default: mod.AnalyticsView }))
+);
 
 const TAB_TITLES: Record<ActiveTab, string> = {
   planner: 'Study Plan & Risk',
@@ -92,12 +95,20 @@ export default function App() {
               )}
 
               {activeTab === 'analytics' && (
-                <AnalyticsView
-                  subjects={planner.state.subjects}
-                  studyLogs={planner.state.studyLogs}
-                  confidenceHistory={planner.state.confidenceHistory}
-                  today={planner.today}
-                />
+                <Suspense
+                  fallback={
+                    <div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-600">
+                      Loading analytics charts...
+                    </div>
+                  }
+                >
+                  <AnalyticsView
+                    subjects={planner.state.subjects}
+                    studyLogs={planner.state.studyLogs}
+                    confidenceHistory={planner.state.confidenceHistory}
+                    today={planner.today}
+                  />
+                </Suspense>
               )}
 
               {activeTab === 'assistant' && <AIAssistantView />}

@@ -28,6 +28,7 @@ interface RateBucket {
   resetAt: number;
 }
 
+const MAX_RATE_LIMIT_BUCKETS = 2000;
 const rateLimitStore = new Map<string, RateBucket>();
 
 /** Resets the in-memory per-IP rate limiter (intended for unit tests). */
@@ -48,6 +49,13 @@ export function checkRateLimit(
       if (bucket.resetAt <= nowMs) {
         rateLimitStore.delete(ip);
       }
+    }
+  }
+
+  if (rateLimitStore.size >= MAX_RATE_LIMIT_BUCKETS && !rateLimitStore.has(clientIp)) {
+    const oldestKey = rateLimitStore.keys().next().value;
+    if (oldestKey !== undefined) {
+      rateLimitStore.delete(oldestKey);
     }
   }
 
@@ -148,12 +156,17 @@ export async function callGeminiStudyGuide(
     },
   });
 
-  const rawText = response.text;
+  const rawText = response.text?.trim();
   if (!rawText) {
     throw new Error('Empty model response');
   }
 
-  const parsedJson: unknown = JSON.parse(rawText);
+  const cleanedJson = rawText
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  const parsedJson: unknown = JSON.parse(cleanedJson);
   const validated = AssistantPayloadSchema.safeParse(parsedJson);
   if (!validated.success) {
     throw new Error('Invalid model response schema');
@@ -196,7 +209,13 @@ export async function handleAssistantRequest(
     }
   }
 
-  const serializedBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
+  let serializedBody: string;
+  try {
+    serializedBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
+  } catch {
+    res.status(400).json({ error: 'Invalid JSON request body.' });
+    return;
+  }
   if (Buffer.byteLength(serializedBody, 'utf8') > MAX_ASSISTANT_BODY_BYTES) {
     res.status(413).json({ error: 'Request payload is too large.' });
     return;

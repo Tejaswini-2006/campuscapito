@@ -24,6 +24,7 @@ export function ConfidenceTrendChart({ trend }: ConfidenceTrendChartProps) {
       <div
         role="img"
         aria-label="Line chart of average topic confidence over time on a 1 to 5 scale"
+        aria-describedby="confidence-trend-table-details"
         className="mt-4 h-64 w-full min-w-0"
       >
         <ResponsiveContainer width="100%" height="100%">
@@ -43,7 +44,7 @@ export function ConfidenceTrendChart({ trend }: ConfidenceTrendChartProps) {
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <details className="mt-3 text-xs text-slate-700">
+      <details id="confidence-trend-table-details" className="mt-3 text-xs text-slate-700">
         <summary className="cursor-pointer font-medium hover:text-slate-900">
           View accessible confidence trend table
         </summary>
