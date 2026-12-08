@@ -1,0 +1,6 @@
+{
+  "name": "CampusPilot",
+  "description": "Adaptive priority-based study planner with exam risk alerts, progress analytics, calendar exports, and an AI study assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
