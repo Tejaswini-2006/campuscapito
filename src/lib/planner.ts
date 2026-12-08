@@ -1,49 +1,71 @@
+import {
+  MAX_HORIZON_DAYS,
+  MAX_RATING,
+  MIN_TOPIC_HOURS,
+  REVISION_INTERVALS,
+  REVISION_SLOT_HOURS,
+  SCHEDULE_QUANTUM_HOURS,
+  TOPIC_EFFORT_FACTOR,
+} from '../constants';
+import type {
+  DailyPlan,
+  RevisionScheduleSlot,
+  ScheduleSlot,
+  StudyPlanResult,
+  Subject,
+  Topic,
+} from '../types';
 import { addDaysISO, diffDaysISO } from './dateUtils';
-import type { DailyPlan, ScheduleSlot, StudyPlanResult, Subject, Topic } from './types';
-
-export const REVISION_OFFSETS: readonly (1 | 3 | 7)[] = [1, 3, 7];
-const REVISION_SLOT_HOURS = 0.5;
-const MAX_HORIZON_DAYS = 120;
 
 /**
- * Exact priority formula:
- * priority = (weightage * difficulty * (6 - confidence)) / max(daysLeft, 1)
+ * Computes topic study priority using:
+ * `(weightage * difficulty * (6 - confidence)) / max(daysLeft, 1)`.
  */
 export function calculateTopicPriority(
   topic: Pick<Topic, 'weightage' | 'difficulty' | 'confidence'>,
   daysLeft: number
 ): number {
   const safeDays = Math.max(daysLeft, 1);
-  return (topic.weightage * topic.difficulty * (6 - topic.confidence)) / safeDays;
+  const confidenceGap = MAX_RATING + 1 - topic.confidence;
+  return (topic.weightage * topic.difficulty * confidenceGap) / safeDays;
 }
 
 /**
- * Estimates remaining study hours required to master a topic.
- * Completed topics require 0 additional primary study hours.
+ * Estimates remaining study hours required for a topic before completion.
+ * Completed topics return 0 hours.
  */
 export function estimateTopicHoursRemaining(topic: Topic): number {
   if (topic.completed) return 0;
-  const baseEffort = Math.max(0.5, topic.difficulty * (6 - topic.confidence) * 0.35);
+  const confidenceGap = MAX_RATING + 1 - topic.confidence;
+  const baseEffort = Math.max(
+    MIN_TOPIC_HOURS,
+    topic.difficulty * confidenceGap * TOPIC_EFFORT_FACTOR
+  );
   const remaining = baseEffort - Math.max(0, topic.loggedHours);
-  return Number(Math.max(0.5, remaining).toFixed(2));
+  return Number(Math.max(MIN_TOPIC_HOURS, remaining).toFixed(2));
 }
 
-function roundQuarter(hours: number): number {
-  return Math.round(hours * 4) / 4;
+function roundToQuantum(hours: number): number {
+  const inverse = 1 / SCHEDULE_QUANTUM_HOURS;
+  return Math.round(hours * inverse) / inverse;
 }
 
 interface ActiveTopicState {
-  subject: Subject;
-  topic: Topic;
+  readonly subject: Subject;
+  readonly topic: Topic;
   remainingHours: number;
 }
 
+/**
+ * Generates a deterministic, day-by-day study schedule up to each subject's exam date,
+ * including +1, +3, and +7 day spaced-repetition revision slots.
+ */
 export function generateStudyPlan(
-  subjects: Subject[],
+  subjects: readonly Subject[],
   dailyHours: number,
   startDate: string
 ): StudyPlanResult {
-  if (subjects.length === 0 || dailyHours <= 0) {
+  if (subjects.length === 0 || dailyHours <= 0 || !Number.isFinite(dailyHours)) {
     return {
       days: [],
       totalStudyHours: 0,
@@ -52,10 +74,10 @@ export function generateStudyPlan(
     };
   }
 
-  const revisionMap = new Map<string, ScheduleSlot[]>();
+  const revisionMap = new Map<string, RevisionScheduleSlot[]>();
 
   const queueRevisionSlots = (subject: Subject, topic: Topic, completionDate: string) => {
-    for (const offset of REVISION_OFFSETS) {
+    for (const offset of REVISION_INTERVALS) {
       const revDate = addDaysISO(completionDate, offset);
       if (diffDaysISO(startDate, revDate) < 0) continue;
       if (diffDaysISO(revDate, subject.examDate) < 0) continue;
@@ -77,7 +99,10 @@ export function generateStudyPlan(
         examDate: subject.examDate,
         hours: REVISION_SLOT_HOURS,
         priority: Number(
-          calculateTopicPriority(topic, Math.max(diffDaysISO(revDate, subject.examDate), 1)).toFixed(2)
+          calculateTopicPriority(
+            topic,
+            Math.max(diffDaysISO(revDate, subject.examDate), 1)
+          ).toFixed(2)
         ),
         type: 'revision',
         revisionDayOffset: offset,
@@ -136,10 +161,12 @@ export function generateStudyPlan(
       }
     }
 
-    const availableForStudy = roundQuarter(Math.max(0, dailyHours - usedRevisionHours));
+    const availableForStudy = roundToQuantum(Math.max(0, dailyHours - usedRevisionHours));
 
     const eligible = activeTopics
-      .filter((item) => item.remainingHours > 0 && diffDaysISO(currentDate, item.subject.examDate) >= 0)
+      .filter(
+        (item) => item.remainingHours > 0 && diffDaysISO(currentDate, item.subject.examDate) >= 0
+      )
       .map((item) => {
         const daysLeft = Math.max(diffDaysISO(currentDate, item.subject.examDate), 1);
         return {
@@ -149,7 +176,7 @@ export function generateStudyPlan(
       })
       .sort((a, b) => b.priority - a.priority);
 
-    if (eligible.length > 0 && availableForStudy >= 0.25) {
+    if (eligible.length > 0 && availableForStudy >= SCHEDULE_QUANTUM_HOURS) {
       const totalPriority = eligible.reduce((sum, entry) => sum + entry.priority, 0);
 
       const allocations = eligible.map((entry) => {
@@ -157,31 +184,31 @@ export function generateStudyPlan(
           totalPriority > 0
             ? (availableForStudy * entry.priority) / totalPriority
             : availableForStudy / eligible.length;
-        const capped = Math.min(entry.item.remainingHours, roundQuarter(rawShare));
+        const capped = Math.min(entry.item.remainingHours, roundToQuantum(rawShare));
         return { entry, allocated: capped };
       });
 
       const usedToday = allocations.reduce((sum, a) => sum + a.allocated, 0);
-      let leftover = roundQuarter(availableForStudy - usedToday);
+      let leftover = roundToQuantum(availableForStudy - usedToday);
 
       for (const alloc of allocations) {
-        if (leftover < 0.25) break;
-        const canTake = roundQuarter(alloc.entry.item.remainingHours - alloc.allocated);
-        if (canTake >= 0.25) {
+        if (leftover < SCHEDULE_QUANTUM_HOURS) break;
+        const canTake = roundToQuantum(alloc.entry.item.remainingHours - alloc.allocated);
+        if (canTake >= SCHEDULE_QUANTUM_HOURS) {
           const extra = Math.min(canTake, leftover);
-          alloc.allocated = roundQuarter(alloc.allocated + extra);
-          leftover = roundQuarter(leftover - extra);
+          alloc.allocated = roundToQuantum(alloc.allocated + extra);
+          leftover = roundToQuantum(leftover - extra);
         }
       }
 
       if (
         allocations.every((a) => a.allocated === 0) &&
-        availableForStudy >= 0.25 &&
+        availableForStudy >= SCHEDULE_QUANTUM_HOURS &&
         allocations[0].entry.item.remainingHours > 0
       ) {
         allocations[0].allocated = Math.min(
           availableForStudy,
-          roundQuarter(Math.max(0.25, allocations[0].entry.item.remainingHours))
+          roundToQuantum(Math.max(SCHEDULE_QUANTUM_HOURS, allocations[0].entry.item.remainingHours))
         );
       }
 
@@ -215,9 +242,7 @@ export function generateStudyPlan(
     }
 
     if (daySlots.length > 0) {
-      const totalDayHours = Number(
-        daySlots.reduce((sum, slot) => sum + slot.hours, 0).toFixed(2)
-      );
+      const totalDayHours = Number(daySlots.reduce((sum, slot) => sum + slot.hours, 0).toFixed(2));
       days.push({
         date: currentDate,
         totalHours: totalDayHours,
@@ -227,7 +252,7 @@ export function generateStudyPlan(
   }
 
   for (const item of activeTopics) {
-    if (item.remainingHours > 0.25) {
+    if (item.remainingHours > SCHEDULE_QUANTUM_HOURS) {
       unscheduledTopicCount += 1;
     }
   }

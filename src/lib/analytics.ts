@@ -1,23 +1,25 @@
+import { HEATMAP_DAYS_COUNT } from '../constants';
+import type { ConfidenceSnapshot, StudyLog, Subject } from '../types';
 import { addDaysISO } from './dateUtils';
 import { estimateTopicHoursRemaining } from './planner';
-import type { ConfidenceSnapshot, StudyLog, Subject } from './types';
 
 export interface SubjectHoursMetric {
-  subject: string;
-  loggedHours: number;
-  remainingHours: number;
-  completionPct: number;
-  color: string;
+  readonly subject: string;
+  readonly loggedHours: number;
+  readonly remainingHours: number;
+  readonly completionPct: number;
+  readonly color: string;
 }
 
 export interface HeatmapCell {
-  date: string;
-  label: string;
-  hours: number;
-  intensity: 0 | 1 | 2 | 3 | 4;
+  readonly date: string;
+  readonly label: string;
+  readonly hours: number;
+  readonly intensity: 0 | 1 | 2 | 3 | 4;
 }
 
-export function buildSubjectMetrics(subjects: Subject[]): SubjectHoursMetric[] {
+/** Aggregates logged hours, estimated remaining hours, and completion % per subject. */
+export function buildSubjectMetrics(subjects: readonly Subject[]): SubjectHoursMetric[] {
   return subjects.map((subject) => {
     const totalTopics = subject.topics.length;
     const doneTopics = subject.topics.filter((t) => t.completed).length;
@@ -25,9 +27,7 @@ export function buildSubjectMetrics(subjects: Subject[]): SubjectHoursMetric[] {
       subject.topics.reduce((sum, t) => sum + t.loggedHours, 0).toFixed(2)
     );
     const remainingHours = Number(
-      subject.topics
-        .reduce((sum, t) => sum + estimateTopicHoursRemaining(t), 0)
-        .toFixed(2)
+      subject.topics.reduce((sum, t) => sum + estimateTopicHoursRemaining(t), 0).toFixed(2)
     );
 
     return {
@@ -40,17 +40,19 @@ export function buildSubjectMetrics(subjects: Subject[]): SubjectHoursMetric[] {
   });
 }
 
-export function calculateAverageConfidence(subjects: Subject[]): number {
+/** Computes the mean confidence score (1-5) across all topics in all subjects. */
+export function calculateAverageConfidence(subjects: readonly Subject[]): number {
   const allTopics = subjects.flatMap((s) => s.topics);
   if (allTopics.length === 0) return 0;
   const total = allTopics.reduce((sum, t) => sum + t.confidence, 0);
   return Number((total / allTopics.length).toFixed(2));
 }
 
+/** Builds a fixed-length daily study hours heatmap ending at `endDate`. */
 export function buildWeeklyHeatmap(
-  logs: StudyLog[],
+  logs: readonly StudyLog[],
   endDate: string,
-  daysCount = 28
+  daysCount = HEATMAP_DAYS_COUNT
 ): HeatmapCell[] {
   const totalsByDate = new Map<string, number>();
   for (const log of logs) {
@@ -80,9 +82,10 @@ export function buildWeeklyHeatmap(
   return cells;
 }
 
+/** Merges stored confidence snapshots with today's live average confidence. */
 export function normalizeConfidenceTrend(
-  history: ConfidenceSnapshot[],
-  subjects: Subject[],
+  history: readonly ConfidenceSnapshot[],
+  subjects: readonly Subject[],
   today: string
 ): ConfidenceSnapshot[] {
   const currentAvg = calculateAverageConfidence(subjects);

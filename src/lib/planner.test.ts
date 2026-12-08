@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  calculateTopicPriority,
-  estimateTopicHoursRemaining,
-  generateStudyPlan,
-} from './planner';
-import type { Subject, Topic } from './types';
+import type { Subject, Topic } from '../types';
+import { calculateTopicPriority, estimateTopicHoursRemaining, generateStudyPlan } from './planner';
 
 function makeTopic(overrides: Partial<Topic> = {}): Topic {
   return {
@@ -49,7 +45,13 @@ describe('planner logic', () => {
   });
 
   it('allocates more hours on day 1 to higher-priority topics', () => {
-    const high = makeTopic({ id: 'high', name: 'High', weightage: 5, difficulty: 5, confidence: 1 });
+    const high = makeTopic({
+      id: 'high',
+      name: 'High',
+      weightage: 5,
+      difficulty: 5,
+      confidence: 1,
+    });
     const low = makeTopic({ id: 'low', name: 'Low', weightage: 1, difficulty: 2, confidence: 5 });
     const subject = makeSubject({ examDate: '2026-12-15', topics: [high, low] });
 
@@ -77,7 +79,9 @@ describe('planner logic', () => {
     const revSlots = plan.days.flatMap((d) => d.slots).filter((s) => s.type === 'revision');
 
     expect(revSlots.map((s) => s.date)).toEqual(['2026-12-09', '2026-12-11', '2026-12-15']);
-    expect(revSlots.map((s) => s.revisionDayOffset)).toEqual([1, 3, 7]);
+    expect(revSlots.map((s) => (s.type === 'revision' ? s.revisionDayOffset : 0))).toEqual([
+      1, 3, 7,
+    ]);
   });
 
   it('omits revision slots that would fall after the exam date', () => {
@@ -111,5 +115,36 @@ describe('planner logic', () => {
   it('returns an empty plan when there are no subjects or daily hours <= 0', () => {
     expect(generateStudyPlan([], 4, '2026-12-08').days).toEqual([]);
     expect(generateStudyPlan([makeSubject()], 0, '2026-12-08').days).toEqual([]);
+    expect(generateStudyPlan([makeSubject()], -2, '2026-12-08').days).toEqual([]);
+  });
+
+  it('schedules only on today when exam date is today', () => {
+    const topic = makeTopic({ difficulty: 2, confidence: 4 });
+    const subject = makeSubject({ examDate: '2026-12-08', topics: [topic] });
+    const plan = generateStudyPlan([subject], 3, '2026-12-08');
+
+    expect(plan.days).toHaveLength(1);
+    expect(plan.days[0].date).toBe('2026-12-08');
+    expect(plan.totalRevisionHours).toBe(0);
+  });
+
+  it('marks incomplete topics from past exam dates as unscheduled without creating slots', () => {
+    const pastSubject = makeSubject({
+      examDate: '2026-12-05',
+      topics: [makeTopic({ completed: false })],
+    });
+    const plan = generateStudyPlan([pastSubject], 4, '2026-12-08');
+
+    expect(plan.days).toEqual([]);
+    expect(plan.unscheduledTopicCount).toBe(1);
+  });
+
+  it('schedules zero primary study hours when all topics are already done', () => {
+    const done = makeTopic({ completed: true, completedAt: '2026-12-08' });
+    const subject = makeSubject({ examDate: '2026-12-20', topics: [done] });
+    const plan = generateStudyPlan([subject], 4, '2026-12-08');
+
+    expect(plan.totalStudyHours).toBe(0);
+    expect(plan.totalRevisionHours).toBe(1.5);
   });
 });

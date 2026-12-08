@@ -1,30 +1,65 @@
-import { diffDaysISO, getTodayISO, isValidISODate } from './dateUtils';
-import type { Rating } from './types';
+import {
+  MAX_DAILY_HOURS,
+  MAX_LOG_HOURS,
+  MAX_RATING,
+  MAX_SUBJECT_NAME_LENGTH,
+  MAX_TOPIC_NAME_LENGTH,
+  MIN_DAILY_HOURS,
+  MIN_RATING,
+  MIN_SUBJECT_NAME_LENGTH,
+  MIN_TOPIC_NAME_LENGTH,
+} from '../constants';
+import type { Rating, ValidationResult } from '../types';
+import { diffDaysISO, isValidISODate } from './dateUtils';
+import { RatingSchema } from './schemas';
 
-export interface ValidationResult {
-  valid: boolean;
-  error?: string;
+function stripControlChars(value: string): string {
+  let out = '';
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if ((code >= 32 && code !== 127) || code === 9 || code === 10) {
+      out += value[i];
+    } else {
+      out += ' ';
+    }
+  }
+  return out;
 }
 
+/** Sanitizes user-supplied plain text by stripping HTML tags, control chars, and extra whitespace. */
+export function sanitizePlainText(raw: string, maxLength: number): string {
+  const noTags = raw.replace(/<[^>]*>/g, ' ');
+  return stripControlChars(noTags).replace(/\s+/g, ' ').trim().slice(0, maxLength);
+}
+
+/** Validates that a rating value is an integer between MIN_RATING and MAX_RATING. */
 export function validateRating(value: number, label: string): ValidationResult {
-  if (!Number.isInteger(value) || value < 1 || value > 5) {
-    return { valid: false, error: `${label} must be an integer between 1 and 5.` };
+  if (!RatingSchema.safeParse(value).success) {
+    return {
+      valid: false,
+      error: `${label} must be an integer between ${MIN_RATING} and ${MAX_RATING}.`,
+    };
   }
   return { valid: true };
 }
 
+/** Type guard confirming a numeric value is a valid 1-5 Rating. */
 export function isRating(value: number): value is Rating {
-  return Number.isInteger(value) && value >= 1 && value <= 5;
+  return RatingSchema.safeParse(value).success;
 }
 
+/** Validates subject creation input against length limits and non-past exam dates. */
 export function validateSubjectInput(
   name: string,
   examDate: string,
-  referenceDate = getTodayISO()
+  referenceDate: string
 ): ValidationResult {
-  const trimmed = name.trim();
-  if (trimmed.length < 2 || trimmed.length > 80) {
-    return { valid: false, error: 'Subject name must be between 2 and 80 characters.' };
+  const sanitized = sanitizePlainText(name, MAX_SUBJECT_NAME_LENGTH);
+  if (sanitized.length < MIN_SUBJECT_NAME_LENGTH || sanitized.length > MAX_SUBJECT_NAME_LENGTH) {
+    return {
+      valid: false,
+      error: `Subject name must be between ${MIN_SUBJECT_NAME_LENGTH} and ${MAX_SUBJECT_NAME_LENGTH} characters.`,
+    };
   }
   if (!isValidISODate(examDate)) {
     return { valid: false, error: 'Please select a valid exam date (YYYY-MM-DD).' };
@@ -35,15 +70,19 @@ export function validateSubjectInput(
   return { valid: true };
 }
 
+/** Validates topic name and 1-5 rating bounds. */
 export function validateTopicInput(
   name: string,
   weightage: number,
   difficulty: number,
   confidence: number
 ): ValidationResult {
-  const trimmed = name.trim();
-  if (trimmed.length < 2 || trimmed.length > 100) {
-    return { valid: false, error: 'Topic name must be between 2 and 100 characters.' };
+  const sanitized = sanitizePlainText(name, MAX_TOPIC_NAME_LENGTH);
+  if (sanitized.length < MIN_TOPIC_NAME_LENGTH || sanitized.length > MAX_TOPIC_NAME_LENGTH) {
+    return {
+      valid: false,
+      error: `Topic name must be between ${MIN_TOPIC_NAME_LENGTH} and ${MAX_TOPIC_NAME_LENGTH} characters.`,
+    };
   }
   for (const [val, label] of [
     [weightage, 'Weightage'],
@@ -56,16 +95,24 @@ export function validateTopicInput(
   return { valid: true };
 }
 
+/** Validates daily available study hours. */
 export function validateDailyHours(hours: number): ValidationResult {
-  if (!Number.isFinite(hours) || hours < 0.5 || hours > 16) {
-    return { valid: false, error: 'Daily study hours must be between 0.5 and 16.' };
+  if (!Number.isFinite(hours) || hours < MIN_DAILY_HOURS || hours > MAX_DAILY_HOURS) {
+    return {
+      valid: false,
+      error: `Daily study hours must be between ${MIN_DAILY_HOURS} and ${MAX_DAILY_HOURS}.`,
+    };
   }
   return { valid: true };
 }
 
+/** Validates a logged study session duration. */
 export function validateLogHours(hours: number): ValidationResult {
-  if (!Number.isFinite(hours) || hours <= 0 || hours > 16) {
-    return { valid: false, error: 'Logged hours must be greater than 0 and at most 16.' };
+  if (!Number.isFinite(hours) || hours <= 0 || hours > MAX_LOG_HOURS) {
+    return {
+      valid: false,
+      error: `Logged hours must be greater than 0 and at most ${MAX_LOG_HOURS}.`,
+    };
   }
   return { valid: true };
 }

@@ -1,26 +1,99 @@
-import type { MCQItem, StudyGuideResult } from './types';
-
-export const MAX_ASSISTANT_INPUT_LENGTH = 4000;
+import { MAX_ASSISTANT_INPUT_LENGTH, MIN_ASSISTANT_INPUT_LENGTH } from '../constants';
+import type { MCQItem, StudyGuideResult } from '../types';
+import { AssistantPayloadSchema } from './schemas';
+import { sanitizePlainText } from './validation';
 
 const STOP_WORDS = new Set([
-  'about', 'above', 'after', 'again', 'against', 'all', 'also', 'among', 'and',
-  'any', 'are', 'because', 'been', 'before', 'being', 'between', 'both', 'but',
-  'can', 'could', 'did', 'does', 'doing', 'during', 'each', 'few', 'for', 'from',
-  'further', 'had', 'has', 'have', 'having', 'here', 'how', 'into', 'its', 'itself',
-  'just', 'more', 'most', 'much', 'must', 'not', 'now', 'only', 'other', 'our',
-  'out', 'over', 'own', 'same', 'should', 'some', 'such', 'than', 'that', 'the',
-  'their', 'them', 'then', 'there', 'these', 'they', 'this', 'those', 'through',
-  'too', 'under', 'until', 'very', 'was', 'were', 'what', 'when', 'where', 'which',
-  'while', 'who', 'whom', 'why', 'will', 'with', 'would', 'your',
+  'about',
+  'above',
+  'after',
+  'again',
+  'against',
+  'all',
+  'also',
+  'among',
+  'and',
+  'any',
+  'are',
+  'because',
+  'been',
+  'before',
+  'being',
+  'between',
+  'both',
+  'but',
+  'can',
+  'could',
+  'did',
+  'does',
+  'doing',
+  'during',
+  'each',
+  'few',
+  'for',
+  'from',
+  'further',
+  'had',
+  'has',
+  'have',
+  'having',
+  'here',
+  'how',
+  'into',
+  'its',
+  'itself',
+  'just',
+  'more',
+  'most',
+  'much',
+  'must',
+  'not',
+  'now',
+  'only',
+  'other',
+  'our',
+  'out',
+  'over',
+  'own',
+  'same',
+  'should',
+  'some',
+  'such',
+  'than',
+  'that',
+  'the',
+  'their',
+  'them',
+  'then',
+  'there',
+  'these',
+  'they',
+  'this',
+  'those',
+  'through',
+  'too',
+  'under',
+  'until',
+  'very',
+  'was',
+  'were',
+  'what',
+  'when',
+  'where',
+  'which',
+  'while',
+  'who',
+  'whom',
+  'why',
+  'will',
+  'with',
+  'would',
+  'your',
 ]);
 
+/** Sanitizes and caps student notes or topic strings for safe assistant processing. */
 export function sanitizeAssistantInput(raw: string): string {
-  const stripped = raw
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return stripped.slice(0, MAX_ASSISTANT_INPUT_LENGTH);
+  return sanitizePlainText(raw, MAX_ASSISTANT_INPUT_LENGTH);
 }
 
 function splitSentences(text: string): string[] {
@@ -45,7 +118,14 @@ function extractTopKeywords(text: string, limit = 10): string[] {
     .map(([word]) => word);
 }
 
-export function generateOfflineStudyGuide(sanitizedText: string, notice?: string): StudyGuideResult {
+/**
+ * Deterministic rule-based offline study guide generator used when the Gemini
+ * proxy is unavailable, unconfigured, or returns invalid output.
+ */
+export function generateOfflineStudyGuide(
+  sanitizedText: string,
+  notice?: string
+): StudyGuideResult {
   const sentences = splitSentences(sanitizedText);
   const keywords = extractTopKeywords(sanitizedText, 12);
 
@@ -58,7 +138,9 @@ export function generateOfflineStudyGuide(sanitizedText: string, notice?: string
     sentences.length >= 3
       ? sentences.slice(0, 5).map((s) => (s.length > 150 ? `${s.slice(0, 147)}...` : s))
       : keywords.length > 0
-        ? keywords.slice(0, 5).map((kw) => `Review the definition, role, and edge cases of "${kw}".`)
+        ? keywords
+            .slice(0, 5)
+            .map((kw) => `Review the definition, role, and edge cases of "${kw}".`)
         : ['Review the core definitions, examples, and edge cases in your notes.'];
 
   const fallbackTerms = [
@@ -76,13 +158,9 @@ export function generateOfflineStudyGuide(sanitizedText: string, notice?: string
   const mcqs: MCQItem[] = [];
   for (let i = 0; i < 5; i += 1) {
     const targetTerm = pool[i % pool.length];
-    const matchingSentence = sentences.find((s) =>
-      new RegExp(`\\b${targetTerm}\\b`, 'i').test(s)
-    );
+    const matchingSentence = sentences.find((s) => new RegExp(`\\b${targetTerm}\\b`, 'i').test(s));
 
-    const distractors = pool
-      .filter((term) => term !== targetTerm)
-      .slice(i % 3, (i % 3) + 3);
+    const distractors = pool.filter((term) => term !== targetTerm).slice(i % 3, (i % 3) + 3);
     while (distractors.length < 3) {
       const candidate = fallbackTerms[(i + distractors.length) % fallbackTerms.length];
       if (candidate !== targetTerm && !distractors.includes(candidate)) {
@@ -124,10 +202,16 @@ export function generateOfflineStudyGuide(sanitizedText: string, notice?: string
   };
 }
 
+/**
+ * Generates a study guide by calling the server-side `/api/assistant` endpoint and
+ * validating the response with Zod, falling back to `generateOfflineStudyGuide` on any failure.
+ */
 export async function generateStudyGuide(rawInput: string): Promise<StudyGuideResult> {
   const sanitized = sanitizeAssistantInput(rawInput);
-  if (sanitized.length < 10) {
-    throw new Error('Please enter at least 10 characters of notes or a topic name.');
+  if (sanitized.length < MIN_ASSISTANT_INPUT_LENGTH) {
+    throw new Error(
+      `Please enter at least ${MIN_ASSISTANT_INPUT_LENGTH} characters of notes or a topic name.`
+    );
   }
 
   try {
@@ -140,12 +224,19 @@ export async function generateStudyGuide(rawInput: string): Promise<StudyGuideRe
     });
 
     if (!response.ok) {
-      let reason = `Service returned HTTP ${response.status}`;
+      let reason = `Assistant service unavailable (HTTP ${response.status})`;
       try {
-        const errBody = (await response.json()) as { error?: string };
-        if (errBody.error) reason = errBody.error;
+        const errBody: unknown = await response.json();
+        if (
+          typeof errBody === 'object' &&
+          errBody !== null &&
+          'error' in errBody &&
+          typeof (errBody as { error: unknown }).error === 'string'
+        ) {
+          reason = (errBody as { error: string }).error;
+        }
       } catch {
-        // ignore JSON parse error on error response
+        // Ignore non-JSON error payloads cleanly
       }
       return generateOfflineStudyGuide(
         sanitized,
@@ -153,23 +244,19 @@ export async function generateStudyGuide(rawInput: string): Promise<StudyGuideRe
       );
     }
 
-    const parsed = (await response.json()) as Partial<StudyGuideResult>;
-    if (
-      typeof parsed.summary !== 'string' ||
-      !Array.isArray(parsed.keyPoints) ||
-      !Array.isArray(parsed.mcqs) ||
-      parsed.mcqs.length === 0
-    ) {
+    const rawJson: unknown = await response.json();
+    const validated = AssistantPayloadSchema.safeParse(rawJson);
+    if (!validated.success) {
       return generateOfflineStudyGuide(
         sanitized,
-        'Unexpected assistant response — switched to the offline rule-based study engine.'
+        'Unexpected assistant response shape — switched to the offline rule-based study engine.'
       );
     }
 
     return {
-      summary: parsed.summary,
-      keyPoints: parsed.keyPoints,
-      mcqs: parsed.mcqs,
+      summary: validated.data.summary,
+      keyPoints: validated.data.keyPoints,
+      mcqs: validated.data.mcqs,
       source: 'gemini',
     };
   } catch {

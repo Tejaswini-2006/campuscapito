@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { Subject, Topic } from '../types';
 import { assessAllSubjectRisks, assessSubjectRisk } from './risk';
-import type { Subject, Topic } from './types';
 
 function topic(overrides: Partial<Topic> = {}): Topic {
   return {
@@ -38,7 +38,14 @@ describe('risk assessment logic', () => {
     expect(risk.hoursNeeded).toBe(0);
   });
 
-  it('labels a subject Safe when available hours comfortably exceed needed hours', () => {
+  it('labels a subject Safe when it has no topics yet', () => {
+    const emptySubject = subject({ topics: [] });
+    const risk = assessSubjectRisk(emptySubject, [emptySubject], 4, '2026-12-08');
+    expect(risk.level).toBe('Safe');
+    expect(risk.hoursNeeded).toBe(0);
+  });
+
+  it('labels a subject Safe when available hours comfortably exceed needed hours (<= 85%)', () => {
     const s = subject({
       examDate: '2026-12-18',
       topics: [topic({ difficulty: 2, confidence: 4 })],
@@ -48,7 +55,7 @@ describe('risk assessment logic', () => {
     expect(risk.reason).toContain('On track');
   });
 
-  it('labels a subject Critical when hours needed far exceed hours available before exam', () => {
+  it('labels a subject Critical when hours needed exceed 115% of hours available', () => {
     const s = subject({
       examDate: '2026-12-09',
       topics: [
@@ -62,6 +69,16 @@ describe('risk assessment logic', () => {
     expect(risk.reason).toContain('deficit');
   });
 
+  it('labels a subject Critical if daily hours are 0 and topics remain incomplete', () => {
+    const s = subject({
+      examDate: '2026-12-15',
+      topics: [topic({ completed: false })],
+    });
+    const risk = assessSubjectRisk(s, [s], 0, '2026-12-08');
+    expect(risk.level).toBe('Critical');
+    expect(risk.hoursAvailable).toBe(0);
+  });
+
   it('labels a subject Critical if the exam date has already passed with incomplete topics', () => {
     const s = subject({
       examDate: '2026-12-06',
@@ -72,7 +89,8 @@ describe('risk assessment logic', () => {
     expect(risk.reason).toContain('Exam date passed');
   });
 
-  it('labels a subject At Risk when hours needed are between 85% and 115% of available hours', () => {
+  it('labels a subject At Risk when hours needed sit inside the 85% to 115% boundary', () => {
+    // difficulty=5, confidence=1 -> 8.75h needed. 1 day * 9h = 9h available (~97% -> At Risk)
     const s = subject({
       examDate: '2026-12-09',
       topics: [topic({ difficulty: 5, confidence: 1 })],
@@ -80,6 +98,14 @@ describe('risk assessment logic', () => {
     const risk = assessSubjectRisk(s, [s], 9, '2026-12-08');
     expect(risk.level).toBe('At Risk');
     expect(risk.reason).toContain('Tight schedule');
+
+    // Exactly at upper boundary: 8.75h needed vs 7.5h available -> 116.7% -> Critical
+    const criticalEdge = assessSubjectRisk(s, [s], 7.5, '2026-12-08');
+    expect(criticalEdge.level).toBe('Critical');
+
+    // Comfortably below lower boundary: 8.75h needed vs 11h available -> 79.5% -> Safe
+    const safeEdge = assessSubjectRisk(s, [s], 11, '2026-12-08');
+    expect(safeEdge.level).toBe('Safe');
   });
 
   it('accounts for competing subjects when computing available hours and sorts Critical first', () => {

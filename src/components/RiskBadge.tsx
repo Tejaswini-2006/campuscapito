@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, OctagonAlert } from 'lucide-react';
-import type { RiskLevel } from '../lib/types';
+import type { RiskLevel } from '../types';
 
 interface RiskBadgeProps {
   level: RiskLevel;
@@ -23,7 +23,9 @@ const CONFIG: Record<RiskLevel, { textClass: string; Icon: typeof CheckCircle2 }
 export function RiskBadge({ level }: RiskBadgeProps) {
   const { textClass, Icon } = CONFIG[level];
   return (
-    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${textClass}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${textClass}`}
+    >
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>{level}</span>
     </span>

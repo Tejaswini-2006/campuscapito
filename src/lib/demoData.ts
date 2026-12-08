@@ -1,16 +1,9 @@
-import { addDaysISO, getTodayISO } from './dateUtils';
-import type { AppState } from './types';
+import { SUBJECT_COLORS } from '../constants';
+import type { AppState } from '../types';
+import { addDaysISO } from './dateUtils';
 
-export const SUBJECT_COLORS = [
-  '#2563eb', // Cobalt Blue
-  '#0d9488', // Deep Teal
-  '#d97706', // Amber
-  '#059669', // Emerald
-  '#dc2626', // Crimson
-  '#475569', // Slate
-];
-
-export function createDemoState(referenceDate = getTodayISO()): AppState {
+/** Creates deterministic campus demo data anchored to the supplied `referenceDate` (YYYY-MM-DD). */
+export function createDemoState(referenceDate: string): AppState {
   const dMinus3 = addDaysISO(referenceDate, -3);
   const dMinus2 = addDaysISO(referenceDate, -2);
   const dMinus1 = addDaysISO(referenceDate, -1);
@@ -22,7 +15,7 @@ export function createDemoState(referenceDate = getTodayISO()): AppState {
         id: 'subj-dsa',
         name: 'Data Structures & Algorithms',
         examDate: addDaysISO(referenceDate, 6),
-        color: '#2563eb',
+        color: SUBJECT_COLORS[0],
         topics: [
           {
             id: 't-dp',
@@ -60,7 +53,7 @@ export function createDemoState(referenceDate = getTodayISO()): AppState {
         id: 'subj-os',
         name: 'Operating Systems',
         examDate: addDaysISO(referenceDate, 10),
-        color: '#0d9488',
+        color: SUBJECT_COLORS[1],
         topics: [
           {
             id: 't-deadlocks',
@@ -98,7 +91,7 @@ export function createDemoState(referenceDate = getTodayISO()): AppState {
         id: 'subj-linalg',
         name: 'Linear Algebra',
         examDate: addDaysISO(referenceDate, 14),
-        color: '#059669',
+        color: SUBJECT_COLORS[3],
         topics: [
           {
             id: 't-eigen',
@@ -124,15 +117,39 @@ export function createDemoState(referenceDate = getTodayISO()): AppState {
       },
     ],
     studyLogs: [
-      { id: 'log-1', date: addDaysISO(referenceDate, -6), subjectId: 'subj-dsa', topicId: 't-trees', hours: 2.0 },
-      { id: 'log-2', date: addDaysISO(referenceDate, -5), subjectId: 'subj-os', topicId: 't-sched', hours: 1.5 },
-      { id: 'log-3', date: addDaysISO(referenceDate, -4), subjectId: 'subj-linalg', topicId: 't-spaces', hours: 1.5 },
+      {
+        id: 'log-1',
+        date: addDaysISO(referenceDate, -6),
+        subjectId: 'subj-dsa',
+        topicId: 't-trees',
+        hours: 2.0,
+      },
+      {
+        id: 'log-2',
+        date: addDaysISO(referenceDate, -5),
+        subjectId: 'subj-os',
+        topicId: 't-sched',
+        hours: 1.5,
+      },
+      {
+        id: 'log-3',
+        date: addDaysISO(referenceDate, -4),
+        subjectId: 'subj-linalg',
+        topicId: 't-spaces',
+        hours: 1.5,
+      },
       { id: 'log-4', date: dMinus3, subjectId: 'subj-dsa', topicId: 't-dp', hours: 1.5 },
       { id: 'log-5', date: dMinus2, subjectId: 'subj-dsa', topicId: 't-trees', hours: 0.5 },
       { id: 'log-6', date: dMinus2, subjectId: 'subj-dsa', topicId: 't-graphs', hours: 1.0 },
       { id: 'log-7', date: dMinus1, subjectId: 'subj-os', topicId: 't-vmem', hours: 1.0 },
       { id: 'log-8', date: dMinus1, subjectId: 'subj-os', topicId: 't-deadlocks', hours: 0.5 },
-      { id: 'log-9', date: referenceDate, subjectId: 'subj-linalg', topicId: 't-eigen', hours: 0.5 },
+      {
+        id: 'log-9',
+        date: referenceDate,
+        subjectId: 'subj-linalg',
+        topicId: 't-eigen',
+        hours: 0.5,
+      },
     ],
     confidenceHistory: [
       { date: addDaysISO(referenceDate, -6), averageConfidence: 2.3 },
