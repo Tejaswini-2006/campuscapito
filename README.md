@@ -113,4 +113,4 @@ npm run build         # Production Vite build
 
 ## Live URL
 
-`https://your-campuspilot-deployment.vercel.app` _(placeholder — update after deploying)_
+https://campuscapito.vercel.app/
